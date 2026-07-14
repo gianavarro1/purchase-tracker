@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SpendScope — Purchases &amp; Returns</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+  :root {
+    --surface-1: #fcfcfb;
+    --page: #f9f9f7;
+    --text-primary: #0b0b0b;
+    --text-secondary: #52514e;
+    --muted: #898781;
+    --grid: #e1e0d9;
+    --baseline: #c3c2b7;
+    --border: rgba(11,11,11,0.10);
+    --good-text: #006300;
+    --s1: #2a78d6; /* blue    — Clothing & Accessories */
+    --s2: #1baf7a; /* aqua    — Electronics */
+    --s3: #eda100; /* yellow  — Food & Delivery */
+    --s4: #008300; /* green   — Groceries */
+    --s5: #4a3aa7; /* violet  — Subscriptions & Digital */
+    --s6: #e34948; /* red     — Home & Garden */
+    --s7: #e87ba4; /* magenta — Health & Beauty */
+    --s8: #eb6834; /* orange  — Travel */
+    --s-other: #898781;
+    --seq-250: #86b6ef;
+    --status-good: #0ca30c;
+    --status-warning: #fab219;
+    --status-critical: #d03b3b;
+    --accent: #2a78d6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --surface-1: #1a1a19;
+      --page: #0d0d0d;
+      --text-primary: #ffffff;
+      --text-secondary: #c3c2b7;
+      --muted: #898781;
+      --grid: #2c2c2a;
+      --baseline: #383835;
+      --border: rgba(255,255,255,0.10);
+      --good-text: #0ca30c;
+      --s1: #3987e5;
+      --s2: #199e70;
+      --s3: #c98500;
+      --s4: #008300;
+      --s5: #9085e9;
+      --s6: #e66767;
+      --s7: #d55181;
+      --s8: #d95926;
+      --seq-250: #184f95;
+      --accent: #3987e5;
+    }
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--page);
+    color: var(--text-primary);
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  .wrap { max-width: 1060px; margin: 0 auto; padding: 20px 20px 60px; }
+
+  /* ---------- header ---------- */
+  header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 6px; }
+  .logo { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+  .logo span { color: var(--accent); }
+  .spacer { flex: 1; }
+  .sync-status { color: var(--muted); font-size: 12.5px; }
+  button, select, input {
+    font: inherit; color: var(--text-primary);
+  }
+  .btn {
+    border: 1px solid var(--border); background: var(--surface-1); border-radius: 8px;
+    padding: 7px 14px; cursor: pointer; font-weight: 600; font-size: 13px;
+  }
+  .btn:hover { border-color: var(--baseline); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.small { padding: 4px 10px; font-size: 12px; font-weight: 500; }
+  .btn:disabled { opacity: 0.5; cursor: default; }
+
+  /* ---------- tabs ---------- */
+  nav { display: flex; gap: 2px; margin: 14px 0 18px; border-bottom: 1px solid var(--grid); flex-wrap: wrap; }
+  nav button {
+    background: none; border: none; padding: 8px 14px; cursor: pointer;
+    color: var(--text-secondary); font-weight: 600; font-size: 13.5px;
+    border-bottom: 2px solid transparent; margin-bottom: -1px;
+  }
+  nav button.active { color: var(--text-primary); border-bottom-color: var(--accent); }
+  nav button .count {
+    background: var(--status-warning); color: #0b0b0b; border-radius: 9px;
+    font-size: 10.5px; padding: 1px 6px; margin-left: 5px; font-weight: 700;
+  }
+
+  /* ---------- range control ---------- */
+  .range-row { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface-1); }
+  .seg button {
+    border: none; background: none; padding: 6px 12px; cursor: pointer;
+    color: var(--text-secondary); font-size: 12.5px; font-weight: 500;
+  }
+  .seg button.active { background: var(--accent); color: #fff; font-weight: 600; }
+  .demo-chip {
+    font-size: 11.5px; color: var(--text-secondary); border: 1px dashed var(--baseline);
+    border-radius: 6px; padding: 3px 8px;
+  }
+
+  /* ---------- cards / tiles ---------- */
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .card {
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px;
+    padding: 16px;
+  }
+  .tile .label { font-size: 12.5px; color: var(--text-secondary); margin-bottom: 6px; }
+  .tile .value { font-size: 26px; font-weight: 600; letter-spacing: -0.01em; }
+  .tile .delta { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .tile .delta.good { color: var(--good-text); }
+  .tile .delta.warn { color: var(--text-secondary); }
+
+  .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 780px) { .charts { grid-template-columns: 1fr; } }
+  .card h3 { font-size: 13.5px; font-weight: 600; margin-bottom: 2px; }
+  .card .sub { font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+
+  /* category bars */
+  .cat-row { display: grid; grid-template-columns: 150px 1fr 70px; align-items: center; gap: 10px; padding: 5px 0; cursor: default; }
+  .cat-row .name { font-size: 12.5px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cat-row .track { height: 20px; position: relative; }
+  .cat-row .bar { height: 20px; border-radius: 0 4px 4px 0; min-width: 2px; }
+  .cat-row .val { font-size: 12.5px; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-primary); }
+
+  /* ---------- tables ---------- */
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--grid); }
+  td { padding: 9px 10px; border-bottom: 1px solid var(--grid); font-size: 13px; vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  th.num { text-align: right; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; vertical-align: 1px; }
+  .merchant { font-weight: 600; }
+  .desc { color: var(--text-secondary); max-width: 320px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  select.cat-sel {
+    border: 1px solid transparent; background: transparent; border-radius: 6px; padding: 3px 4px;
+    font-size: 12.5px; color: var(--text-secondary); cursor: pointer; max-width: 170px;
+  }
+  select.cat-sel:hover { border-color: var(--border); background: var(--surface-1); }
+  .table-tools { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+  .table-tools input[type=search] {
+    border: 1px solid var(--border); border-radius: 8px; padding: 7px 12px; background: var(--surface-1);
+    min-width: 220px;
+  }
+  .scroll-x { overflow-x: auto; }
+
+  /* ---------- status chips ---------- */
+  .chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+  .chip.open { background: color-mix(in srgb, var(--status-good) 12%, transparent); color: var(--good-text); }
+  .chip.soon { background: color-mix(in srgb, var(--status-warning) 18%, transparent); color: var(--text-primary); }
+  .chip.closed { background: color-mix(in srgb, var(--muted) 14%, transparent); color: var(--muted); }
+
+  /* ---------- settings ---------- */
+  .settings-grid { display: grid; gap: 12px; max-width: 640px; }
+  .field label { display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 5px; }
+  .field input[type=text], .field select {
+    width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; background: var(--surface-1);
+  }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 5px; }
+  details.setup { border: 1px solid var(--border); border-radius: 12px; background: var(--surface-1); padding: 14px 16px; }
+  details.setup summary { cursor: pointer; font-weight: 600; font-size: 13.5px; }
+  details.setup ol { margin: 12px 0 4px 20px; display: grid; gap: 8px; font-size: 13px; color: var(--text-secondary); }
+  details.setup code { background: color-mix(in srgb, var(--muted) 12%, transparent); padding: 1px 6px; border-radius: 5px; font-size: 12px; color: var(--text-primary); }
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  .empty { text-align: center; color: var(--muted); padding: 40px 20px; font-size: 13.5px; }
+  .empty .big { font-size: 30px; margin-bottom: 8px; }
+
+  /* tooltip */
+  #tip {
+    position: fixed; pointer-events: none; z-index: 50; display: none;
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px 11px; font-size: 12.5px; box-shadow: 0 4px 14px rgba(0,0,0,0.14);
+    max-width: 260px;
+  }
+  #tip .t-title { font-weight: 600; margin-bottom: 2px; }
+  #tip .t-sub { color: var(--text-secondary); }
+
+  .subs-total { font-size: 13px; color: var(--text-secondary); margin-bottom: 14px; }
+  .subs-total b { color: var(--text-primary); font-size: 15px; }
+  .policy-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+  .policy-row { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .policy-row input { width: 58px; border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; background: var(--surface-1); text-align: right; }
+  .policy-row .pname { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  section.tab { display: none; }
+  section.tab.active { display: block; }
+  .row-gap { display: grid; gap: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">Spend<span>Scope</span></div>
+    <div class="spacer"></div>
+    <span class="sync-status" id="syncStatus"></span>
+    <button class="btn primary" id="syncBtn">Sync Gmail</button>
+  </header>
+
+  <nav id="tabs">
+    <button data-tab="overview" class="active">Overview</button>
+    <button data-tab="purchases">Purchases</button>
+    <button data-tab="returns">Returns <span class="count" id="returnBadge" style="display:none"></span></button>
+    <button data-tab="subs">Subscriptions</button>
+    <button data-tab="settings">Settings</button>
+  </nav>
+
+  <div class="range-row" id="rangeRow">
+    <div class="seg" id="rangeSeg">
+      <button data-r="30">30d</button>
+      <button data-r="90">90d</button>
+      <button data-r="180" class="active">6m</button>
+      <button data-r="365">12m</button>
+      <button data-r="all">All</button>
+    </div>
+    <span class="demo-chip" id="demoChip" style="display:none">Showing sample data — connect Gmail in Settings to see your own</span>
+  </div>
+
+  <!-- ================= OVERVIEW ================= -->
+  <section class="tab active" id="tab-overview">
+    <div class="tiles" id="tiles"></div>
+    <div class="charts">
+      <div class="card">
+        <h3>Monthly spending</h3>
+        <div class="sub" id="trendSub"></div>
+        <div id="trendChart"></div>
+      </div>
+      <div class="card">
+        <h3>Spending by category</h3>
+        <div class="sub" id="catSub"></div>
+        <div id="catChart"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= PURCHASES ================= -->
+  <section class="tab" id="tab-purchases">
+    <div class="card">
+      <div class="table-tools">
+        <input type="search" id="searchBox" placeholder="Search merchant or item…">
+        <select id="acctFilter" style="display:none;border:1px solid var(--border);border-radius:8px;padding:7px 10px;background:var(--surface-1);max-width:230px"></select>
+        <div class="spacer"></div>
+        <button class="btn small" id="csvBtn">Export CSV</button>
+      </div>
+      <div class="scroll-x" id="purchaseTable"></div>
+    </div>
+  </section>
+
+  <!-- ================= RETURNS ================= -->
+  <section class="tab" id="tab-returns">
+    <div class="row-gap">
+      <div class="card">
+        <h3>Return windows</h3>
+        <div class="sub">Deadlines estimated from each store's standard policy — always double-check the receipt. Food, groceries, travel and subscriptions are excluded.</div>
+        <div class="scroll-x" id="returnsTable"></div>
+      </div>
+      <div class="card">
+        <h3>Store return policies</h3>
+        <div class="sub">Days allowed for returns. Edit any store — unknown stores default to 30 days.</div>
+        <div class="policy-grid" id="policyGrid"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= SUBSCRIPTIONS ================= -->
+  <section class="tab" id="tab-subs">
+    <div class="card">
+      <h3>Recurring charges</h3>
+      <div class="sub subs-total" id="subsTotal"></div>
+      <div class="scroll-x" id="subsTable"></div>
+    </div>
+  </section>
+
+  <!-- ================= SETTINGS ================= -->
+  <section class="tab" id="tab-settings">
+    <div class="row-gap" style="max-width:680px">
+      <details class="setup" id="setupDetails">
+        <summary>One-time Google setup (≈10 min) — how to get your Client ID</summary>
+        <ol>
+          <li>Go to <a href="https://console.cloud.google.com" target="_blank">console.cloud.google.com</a> and create a project (any name, e.g. "SpendScope").</li>
+          <li>In <b>APIs &amp; Services → Library</b>, search for <b>Gmail API</b> and click <b>Enable</b>.</li>
+          <li>In <b>APIs &amp; Services → OAuth consent screen</b> (Google Auth Platform): choose <b>External</b>, fill in the app name and your email, and under <b>Audience → Test users</b> add <b>every Gmail address you want to sync</b> — you can connect as many as you like.</li>
+          <li>In <b>APIs &amp; Services → Credentials</b>, click <b>Create credentials → OAuth client ID</b>, type <b>Web application</b>.</li>
+          <li>Under <b>Authorized JavaScript origins</b> add exactly: <code id="originCode"></code></li>
+          <li>Copy the <b>Client ID</b> (ends in <code>.apps.googleusercontent.com</code>) and paste it below.</li>
+        </ol>
+        <p class="hint">The app only asks for <b>read-only</b> Gmail access. Everything stays in your browser — nothing is uploaded anywhere.</p>
+      </details>
+
+      <div class="card settings-grid">
+        <div class="field">
+          <label for="clientId">Google OAuth Client ID</label>
+          <input type="text" id="clientId" placeholder="1234567890-xxxxxxxx.apps.googleusercontent.com">
+        </div>
+        <div class="field">
+          <label for="syncMonths">How far back to scan</label>
+          <select id="syncMonths">
+            <option value="3">3 months</option>
+            <option value="6">6 months</option>
+            <option value="12" selected>12 months</option>
+            <option value="24">24 months</option>
+          </select>
+        </div>
+        <div class="btn-row">
+          <button class="btn primary" id="connectBtn">Save &amp; sync</button>
+          <button class="btn" id="demoBtn">Load sample data</button>
+          <button class="btn" id="clearBtn">Clear all data</button>
+        </div>
+        <div class="hint" id="acctInfo"></div>
+      </div>
+    </div>
+  </section>
+</div>
+<div id="tip"></div>
+
+<script>
+'use strict';
+/* ============================== constants ============================== */
+const LS = {
+  purchases: 'ss_purchases', clientId: 'ss_clientId', policies: 'ss_policies',
+  catOv: 'ss_catOverrides', dismissed: 'ss_dismissed', months: 'ss_months',
+  lastSync: 'ss_lastSync', returned: 'ss_returned', accounts: 'ss_accounts'
+};
+const CATS = [
+  { name: 'Clothing & Accessories', v: '--s1', returnable: true },
+  { name: 'Electronics',            v: '--s2', returnable: true },
+  { name: 'Food & Delivery',        v: '--s3', returnable: false },
+  { name: 'Groceries',              v: '--s4', returnable: false },
+  { name: 'Subscriptions & Digital',v: '--s5', returnable: false },
+  { name: 'Home & Garden',          v: '--s6', returnable: true },
+  { name: 'Health & Beauty',        v: '--s7', returnable: true },
+  { name: 'Travel',                 v: '--s8', returnable: false },
+  { name: 'Other',                  v: '--s-other', returnable: true },
+];
+const catColor = n => `var(${(CATS.find(c => c.name === n) || CATS[8]).v})`;
+const isReturnable = n => (CATS.find(c => c.name === n) || CATS[8]).returnable;
+
+const CAT_KEYWORDS = {
+  'Clothing & Accessories': ['zara','h&m','hm.com','nordstrom','uniqlo','gap.com','oldnavy','old navy','nike','adidas','lululemon','shein','asos','urban outfitters','urbanoutfitters','anthropologie','madewell','aritzia','revolve','abercrombie','j.crew','jcrew','levi','everlane','ssense','princess polly','skims','pacsun','banana republic','free people','freepeople'],
+  'Electronics': ['best buy','bestbuy','apple store','store.apple','samsung','sony','bose','anker','logitech','dell','lenovo','bhphoto','b&h','newegg','sonos','dyson','gopro'],
+  'Food & Delivery': ['doordash','uber eats','ubereats','grubhub','postmates','seamless','chipotle','sweetgreen','starbucks','dominos','mcdonald','cava','panera','shake shack','wingstop','caviar'],
+  'Groceries': ['instacart','whole foods','wholefoods','trader joe','safeway','kroger','freshdirect','gopuff','albertsons','wegmans','h-e-b','heb.com','misfits','hellofresh','blue apron'],
+  'Subscriptions & Digital': ['netflix','spotify','hulu','disney+','disneyplus','hbo','max.com','youtube','icloud','apple.com','google one','google storage','openai','chatgpt','anthropic','claude','notion','dropbox','adobe','canva','patreon','substack','audible','kindle','playstation','xbox','nintendo','steam','nytimes','ny times','medium','duolingo','peacock','paramount','crunchyroll','twitch','strava','headspace','calm.com','1password','github','figma','midjourney'],
+  'Home & Garden': ['ikea','wayfair','home depot','homedepot','lowes','west elm','westelm','cb2','crate','pottery barn','potterybarn','container store','article.com','castlery','ruggable','brooklinen','parachute'],
+  'Health & Beauty': ['sephora','ulta','glossier','cvs','walgreens','rite aid','bath & body','bathandbody','dermstore','cerave','olaplex','rare beauty','fenty','kiehl','goop','hims','hers.com','ritual','athletic greens','ag1'],
+  'Travel': ['airbnb','expedia','delta','united.com','american airlines','aa.com','southwest','jetblue','booking.com','hotels.com','marriott','hilton','hyatt','vrbo','lyft','amtrak','alaska air','turo','kayak','hopper'],
+};
+const SUB_WORDS = ['subscription','renewal','renew','membership','auto-renew','autorenew','recurring','monthly plan','annual plan','your receipt from','payment to'];
+const KNOWN_POLICIES = {
+  'amazon': 30, 'target': 90, 'walmart': 90, 'bestbuy': 15, 'best buy': 15, 'apple': 14,
+  'nordstrom': 365, 'zara': 30, 'h&m': 30, 'hm': 30, 'sephora': 30, 'ulta': 60, 'nike': 60,
+  'adidas': 30, 'costco': 90, 'macys': 30, "macy's": 30, 'uniqlo': 30, 'gap': 30, 'old navy': 30,
+  'rei': 365, 'home depot': 90, 'homedepot': 90, 'lowes': 90, 'etsy': 30, 'ebay': 30,
+  'shein': 35, 'lululemon': 30, 'anthropologie': 30, 'urban outfitters': 30, 'wayfair': 30,
+  'ikea': 365, 'chewy': 365, 'asos': 28, 'madewell': 30, 'aritzia': 30, 'west elm': 30,
+  'abercrombie': 30, 'revolve': 30, 'everlane': 45, 'levi': 60, 'dyson': 30, 'sonos': 45,
+};
+
+/* ============================== state ============================== */
+const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
+const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+let state = {
+  purchases: load(LS.purchases, []),
+  catOv: load(LS.catOv, {}),
+  policies: load(LS.policies, {}),
+  dismissed: load(LS.dismissed, {}),
+  returned: load(LS.returned, {}),
+  range: '180',
+  search: '',
+  acctFilter: 'all',
+  accessToken: null,
+  tokenExp: 0,
+};
+const $ = id => document.getElementById(id);
+const fmt$ = n => '$' + n.toLocaleString('en-US', { minimumFractionDigits: n >= 1000 ? 0 : 2, maximumFractionDigits: n >= 1000 ? 0 : 2 });
+const fmtDate = d => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit' });
+const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+const DAY = 86400000;
+
+const effCat = p => state.catOv[p.id] || p.category;
+const policyDays = key => {
+  if (state.policies[key] != null) return state.policies[key];
+  const k = key.toLowerCase();
+  for (const [name, days] of Object.entries(KNOWN_POLICIES)) if (k.includes(name)) return days;
+  return 30;
+};
+function inRange(p) {
+  if (state.range === 'all') return true;
+  return (Date.now() - new Date(p.date).getTime()) <= Number(state.range) * DAY;
+}
+
+/* ============================== categorize / parse ============================== */
+function categorize(merchant, email, subject) {
+  const hay = `${merchant} ${email} ${subject}`.toLowerCase();
+  for (const [cat, words] of Object.entries(CAT_KEYWORDS))
+    if (words.some(w => hay.includes(w))) return cat;
+  return 'Other';
+}
+function detectSub(subject, body, category) {
+  if (category === 'Subscriptions & Digital') return true;
+  const hay = (subject + ' ' + body.slice(0, 2000)).toLowerCase();
+  return SUB_WORDS.some(w => hay.includes(w));
+}
+function merchantFromHeader(from) {
+  const m = from.match(/^\s*"?([^"<]*)"?\s*<([^>]+)>/);
+  let name = (m ? m[1] : '').trim();
+  const email = (m ? m[2] : from).trim().toLowerCase();
+  if (!name) name = email.split('@')[1] || email;
+  name = name.replace(/\b(no[- ]?reply|customer service|orders?|receipts?|notifications?|team|support)\b/gi, '')
+             .replace(/[|@·].*$/, '').replace(/\s{2,}/g, ' ').trim();
+  if (!name) name = (email.split('@')[1] || '').split('.')[0];
+  const domain = (email.split('@')[1] || '').replace(/^.*?([a-z0-9-]+\.[a-z]+)$/, '$1');
+  const key = name.toLowerCase() || domain;
+  return { name: name || domain, email, key };
+}
+const AMOUNT_RES = [
+  /(?:grand\s*total|order\s*total|total\s*charged|amount\s*(?:paid|charged|billed|due)|payment\s*total|invoice\s*total|you\s*paid|total\s*\(USD\))[^\d$]{0,60}\$\s*([\d,]+\.\d{2})/i,
+  /total[^\d$\n]{0,40}\$\s*([\d,]+\.\d{2})/i,
+];
+function extractAmount(text) {
+  for (const re of AMOUNT_RES) {
+    const m = text.match(re);
+    if (m) { const v = parseFloat(m[1].replace(/,/g, '')); if (v > 0 && v < 100000) return v; }
+  }
+  let max = 0;
+  for (const m of text.matchAll(/\$\s*([\d,]+\.\d{2})/g)) {
+    const v = parseFloat(m[1].replace(/,/g, ''));
+    if (v > max && v < 100000) max = v;
+  }
+  return max > 0 ? max : null;
+}
+function b64urlDecode(data) {
+  try {
+    const b64 = data.replace(/-/g, '+').replace(/_/g, '/');
+    const bin = atob(b64.padEnd(b64.length + (4 - b64.length % 4) % 4, '='));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder('utf-8').decode(bytes);
+  } catch { return ''; }
+}
+function extractBody(payload) {
+  let plain = '', html = '';
+  (function walk(p) {
+    if (!p) return;
+    if (p.body && p.body.data) {
+      if (p.mimeType === 'text/plain') plain += b64urlDecode(p.body.data);
+      else if (p.mimeType === 'text/html') html += b64urlDecode(p.body.data);
+    }
+    (p.parts || []).forEach(walk);
+  })(payload);
+  if (plain.trim()) return plain;
+  return html.replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<script[\s\S]*?<\/script>/gi, ' ')
+             .replace(/<[^>]+>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&')
+             .replace(/&#36;/g, '$').replace(/\s{2,}/g, ' ');
+}
+function parseMessage(msg) {
+  const headers = {};
+  (msg.payload.headers || []).forEach(h => headers[h.name.toLowerCase()] = h.value);
+  const from = headers['from'] || '', subject = headers['subject'] || '(no subject)';
+  const { name, email, key } = merchantFromHeader(from);
+  const body = extractBody(msg.payload);
+  const amount = extractAmount(body + '\n' + subject);
+  if (!amount) return null;
+  const date = new Date(Number(msg.internalDate)).toISOString();
+  const category = categorize(name, email, subject);
+  return {
+    id: msg.id, merchant: name, merchantKey: key, email, subject,
+    date, amount, category, isSub: detectSub(subject, body, category), source: 'gmail',
+  };
+}
+
+/* ============================== gmail sync ============================== */
+let tokenClient = null;
+function setStatus(t) { $('syncStatus').textContent = t; }
+
+function ensureTokenClient() {
+  const cid = load(LS.clientId, '');
+  if (!cid) return null;
+  if (!window.google || !google.accounts) { alert('Google sign-in library has not loaded yet — check your connection and try again.'); return null; }
+  if (!tokenClient) {
+    tokenClient = google.accounts.oauth2.initTokenClient({
+      client_id: cid,
+      scope: 'https://www.googleapis.com/auth/gmail.readonly',
+      callback: resp => {
+        if (resp.error) { setStatus('Sign-in failed: ' + resp.error); return; }
+        state.accessToken = resp.access_token;
+        state.tokenExp = Date.now() + (resp.expires_in - 60) * 1000;
+        runSync();
+      },
+    });
+  }
+  return tokenClient;
+}
+async function gfetch(path, params = {}) {
+  const url = new URL('https://gmail.googleapis.com/gmail/v1/users/me/' + path);
+  Object.entries(params).forEach(([k, v]) => v != null && url.searchParams.set(k, v));
+  const r = await fetch(url, { headers: { Authorization: 'Bearer ' + state.accessToken } });
+  if (r.status === 401) throw new Error('unauthorized');
+  if (r.status === 429) { await new Promise(res => setTimeout(res, 1500)); return gfetch(path, params); }
+  if (!r.ok) throw new Error('Gmail API error ' + r.status);
+  return r.json();
+}
+function startSync() {
+  const cid = load(LS.clientId, '');
+  if (!cid) { switchTab('settings'); $('setupDetails').open = true; $('clientId').focus(); return; }
+  // always show Google's account chooser so any of the user's addresses can be synced
+  const tc = ensureTokenClient();
+  if (tc) tc.requestAccessToken({ prompt: 'select_account' });
+}
+async function runSync() {
+  const months = load(LS.months, 12);
+  const q = `{category:purchases subject:(receipt "order confirmation" "your order" "order #" invoice renewal "payment confirmation" "payment received")} newer_than:${months}m -in:spam -in:trash`;
+  $('syncBtn').disabled = true;
+  try {
+    setStatus('Finding purchase emails…');
+    const prof = await gfetch('profile');
+    const account = prof.emailAddress;
+    setStatus(`Scanning ${account}…`);
+    let ids = [], pageToken = null;
+    do {
+      const res = await gfetch('messages', { q, maxResults: 100, pageToken });
+      ids = ids.concat((res.messages || []).map(m => m.id));
+      pageToken = res.nextPageToken;
+    } while (pageToken && ids.length < 600);
+    const have = new Set(state.purchases.filter(p => p.source === 'gmail' && p.account === account).map(p => p.id));
+    const todo = ids.filter(id => !have.has(account + ':' + id));
+    setStatus(`Reading ${todo.length} new emails from ${account}…`);
+    const found = [];
+    for (let i = 0; i < todo.length; i += 8) {
+      const chunk = todo.slice(i, i + 8);
+      const msgs = await Promise.all(chunk.map(id => gfetch('messages/' + id, { format: 'full' }).catch(() => null)));
+      msgs.forEach(m => { if (m) { const p = parseMessage(m); if (p) found.push({ ...p, id: account + ':' + p.id, account }); } });
+      setStatus(`Reading emails… ${Math.min(i + 8, todo.length)}/${todo.length}`);
+    }
+    // merge + dedupe (same account, merchant, amount and day → one purchase)
+    const all = state.purchases.filter(p => p.source === 'gmail').concat(found);
+    const seen = new Map();
+    for (const p of all.sort((a, b) => new Date(a.date) - new Date(b.date))) {
+      const dkey = `${p.account || ''}|${p.merchantKey}|${p.amount.toFixed(2)}|${p.date.slice(0, 10)}`;
+      if (!seen.has(dkey)) seen.set(dkey, p);
+    }
+    state.purchases = [...seen.values()];
+    save(LS.purchases, state.purchases);
+    save(LS.lastSync, Date.now());
+    const accounts = load(LS.accounts, {});
+    accounts[account] = { lastSync: Date.now(), count: state.purchases.filter(p => p.account === account).length };
+    save(LS.accounts, accounts);
+    // the token belongs to this account only — force a fresh pick next sync
+    state.accessToken = null; state.tokenExp = 0;
+    setStatus(`Synced ${account} ✓ — ${state.purchases.length} purchases total`);
+    renderAll();
+  } catch (e) {
+    if (e.message === 'unauthorized') { state.accessToken = null; setStatus('Session expired — click Sync again'); }
+    else setStatus('Sync failed: ' + e.message);
+  } finally {
+    $('syncBtn').disabled = false;
+  }
+}
+
+/* ============================== demo data ============================== */
+function demoData() {
+  const d = daysAgo => new Date(Date.now() - daysAgo * DAY).toISOString();
+  let n = 0; const P = (merchant, key, subject, daysAgo, amount, category, isSub = false) =>
+    ({ id: 'demo' + (n++), merchant, merchantKey: key, email: key + '@example.com', subject, date: d(daysAgo), amount, category, isSub, source: 'demo' });
+  const out = [];
+  // subscriptions — monthly history
+  for (let m = 0; m < 6; m++) {
+    out.push(P('Netflix', 'netflix', 'Your Netflix payment', 4 + m * 30, 15.49, 'Subscriptions & Digital', true));
+    out.push(P('Spotify', 'spotify', 'Your Spotify Premium receipt', 9 + m * 30, 11.99, 'Subscriptions & Digital', true));
+    out.push(P('Apple', 'apple', 'Your receipt from Apple — iCloud+', 15 + m * 30, 2.99, 'Subscriptions & Digital', true));
+    out.push(P('ClassPass', 'classpass', 'Your ClassPass membership renewed', 11 + m * 30, 49, 'Subscriptions & Digital', true));
+  }
+  // returns-relevant purchases
+  out.push(P('Zara', 'zara', 'Order confirmation #8817 — linen blazer + 2 more', 3, 148.90, 'Clothing & Accessories'));
+  out.push(P('Best Buy', 'best buy', 'Your order: Sony WH-1000XM5 headphones', 12, 348.00, 'Electronics'));
+  out.push(P('Nordstrom', 'nordstrom', 'Order confirmed — sandals', 18, 89.95, 'Clothing & Accessories'));
+  out.push(P('Amazon', 'amazon', 'Your Amazon order of "desk lamp + USB-C hub"', 26, 64.23, 'Other'));
+  out.push(P('Sephora', 'sephora', 'Order confirmation — skincare set', 8, 112.40, 'Health & Beauty'));
+  out.push(P('Amazon', 'amazon', 'Your Amazon order of "running shoes"', 41, 92.75, 'Other'));
+  out.push(P('IKEA', 'ikea', 'Order receipt — KALLAX shelf', 55, 129.99, 'Home & Garden'));
+  out.push(P('Uniqlo', 'uniqlo', 'Thanks for your order! #U-99213', 62, 76.80, 'Clothing & Accessories'));
+  out.push(P('Apple', 'apple', 'Your order: AirPods Pro', 70, 249.00, 'Electronics'));
+  out.push(P('Lululemon', 'lululemon', 'Order confirmation — Align leggings', 95, 118.00, 'Clothing & Accessories'));
+  out.push(P('West Elm', 'west elm', 'Order confirmed: throw pillows', 120, 86.00, 'Home & Garden'));
+  out.push(P('Nike', 'nike', 'Your Nike order #N4451', 140, 135.97, 'Clothing & Accessories'));
+  // food / groceries / travel filler
+  const dd = [2, 6, 13, 17, 24, 31, 38, 47, 59, 74, 88, 101, 117, 133, 150, 166];
+  dd.forEach((day, i) => out.push(P('DoorDash', 'doordash', 'Order confirmation — dinner', day, 22 + (i * 7) % 26, 'Food & Delivery')));
+  [5, 19, 33, 48, 63, 78, 92, 108, 124, 139, 155, 170].forEach((day, i) =>
+    out.push(P('Instacart', 'instacart', 'Your Instacart order receipt', day, 68 + (i * 11) % 40, 'Groceries')));
+  out.push(P('Delta', 'delta', 'eTicket receipt — JFK ✈ LAX', 84, 387.60, 'Travel'));
+  out.push(P('Airbnb', 'airbnb', 'Reservation confirmed — Palm Springs', 82, 412.00, 'Travel'));
+  out.push(P('Lyft', 'lyft', 'Your ride receipt', 21, 24.50, 'Travel'));
+  out.push(P('Starbucks', 'starbucks', 'Your Starbucks card reload receipt', 35, 25.00, 'Food & Delivery'));
+  out.push(P('CVS', 'cvs', 'Your CVS ExtraCare receipt', 44, 31.20, 'Health & Beauty'));
+  return out;
+}
+
+/* ============================== derived data ============================== */
+function activePurchases() {
+  const q = state.search.toLowerCase();
+  return state.purchases
+    .filter(inRange)
+    .filter(p => state.acctFilter === 'all' || p.account === state.acctFilter)
+    .filter(p => !q || p.merchant.toLowerCase().includes(q) || p.subject.toLowerCase().includes(q))
+    .sort((a, b) => new Date(b.date) - new Date(a.date));
+}
+function returnItems() {
+  return state.purchases
+    .filter(p => isReturnable(effCat(p)) && !p.isSub && !state.dismissed[p.id])
+    .map(p => {
+      const days = policyDays(p.merchantKey);
+      const deadline = new Date(new Date(p.date).getTime() + days * DAY);
+      const left = Math.ceil((deadline - Date.now()) / DAY);
+      return { ...p, days, deadline, left, returnedFlag: !!state.returned[p.id] };
+    })
+    .filter(r => r.left > -30 || r.returnedFlag)
+    .sort((a, b) => (a.left < 0) - (b.left < 0) || a.left - b.left);
+}
+function subGroups() {
+  const subs = state.purchases.filter(p => p.isSub || effCat(p) === 'Subscriptions & Digital');
+  const groups = new Map();
+  for (const p of subs) {
+    const gk = p.merchantKey + '|' + Math.round(p.amount);
+    if (!groups.has(gk)) groups.set(gk, []);
+    groups.get(gk).push(p);
+  }
+  const out = [];
+  for (const list of groups.values()) {
+    list.sort((a, b) => new Date(a.date) - new Date(b.date));
+    const gaps = [];
+    for (let i = 1; i < list.length; i++) gaps.push((new Date(list[i].date) - new Date(list[i - 1].date)) / DAY);
+    const med = gaps.length ? gaps.sort((a, b) => a - b)[Math.floor(gaps.length / 2)] : null;
+    let cadence = 'one-time', monthly = 0;
+    const last = list[list.length - 1];
+    if (med != null) {
+      if (med <= 10) { cadence = 'weekly'; monthly = last.amount * 4.33; }
+      else if (med <= 45) { cadence = 'monthly'; monthly = last.amount; }
+      else if (med >= 300) { cadence = 'yearly'; monthly = last.amount / 12; }
+      else { cadence = `~every ${Math.round(med)}d`; monthly = last.amount * 30 / med; }
+    } else if (list.length === 1) { cadence = 'monthly (est.)'; monthly = last.amount; }
+    const daysSince = (Date.now() - new Date(last.date)) / DAY;
+    const active = med != null ? daysSince < med * 2.2 : daysSince < 60;
+    out.push({ merchant: last.merchant, amount: last.amount, cadence, monthly, count: list.length, last: last.date, active });
+  }
+  return out.sort((a, b) => b.monthly - a.monthly);
+}
+
+/* ============================== tooltip ============================== */
+const tip = $('tip');
+function showTip(html, x, y) {
+  tip.innerHTML = html; tip.style.display = 'block';
+  const r = tip.getBoundingClientRect();
+  tip.style.left = Math.min(x + 14, innerWidth - r.width - 10) + 'px';
+  tip.style.top = Math.min(y + 14, innerHeight - r.height - 10) + 'px';
+}
+function hideTip() { tip.style.display = 'none'; }
+
+/* ============================== rendering ============================== */
+function renderTiles(list) {
+  const total = list.reduce((s, p) => s + p.amount, 0);
+  const subs = subGroups().filter(s => s.active);
+  const subMonthly = subs.reduce((s, g) => s + g.monthly, 0);
+  const rets = returnItems().filter(r => !r.returnedFlag && r.left > 0);
+  const soon = rets.filter(r => r.left <= 5);
+  const rangeLabel = { '30': 'last 30 days', '90': 'last 90 days', '180': 'last 6 months', '365': 'last 12 months', 'all': 'all time' }[state.range];
+  $('tiles').innerHTML = `
+    <div class="card tile"><div class="label">Total spent · ${rangeLabel}</div><div class="value">${fmt$(total)}</div>
+      <div class="delta">${list.length} purchases</div></div>
+    <div class="card tile"><div class="label">Subscriptions / month</div><div class="value">${fmt$(subMonthly)}</div>
+      <div class="delta">${subs.length} active · ${fmt$(subMonthly * 12)}/yr</div></div>
+    <div class="card tile"><div class="label">Return windows open</div><div class="value">${rets.length}</div>
+      <div class="delta ${soon.length ? 'warn' : 'good'}">${soon.length ? soon.length + ' closing within 5 days' : 'none closing soon'}</div></div>
+    <div class="card tile"><div class="label">Avg per purchase</div><div class="value">${list.length ? fmt$(total / list.length) : '—'}</div>
+      <div class="delta">${rangeLabel}</div></div>`;
+  const badge = $('returnBadge');
+  badge.style.display = soon.length ? '' : 'none';
+  badge.textContent = soon.length;
+}
+
+function renderTrend(list) {
+  const el = $('trendChart');
+  const now = new Date();
+  const nMonths = state.range === 'all' ? 12 : Math.max(2, Math.min(12, Math.round(Number(state.range) / 30)));
+  const months = [];
+  for (let i = nMonths - 1; i >= 0; i--) {
+    const dt = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    months.push({ key: dt.getFullYear() + '-' + dt.getMonth(), label: dt.toLocaleDateString('en-US', { month: 'short' }), total: 0 });
+  }
+  const idx = Object.fromEntries(months.map((m, i) => [m.key, i]));
+  for (const p of state.purchases) {
+    const d = new Date(p.date); const k = d.getFullYear() + '-' + d.getMonth();
+    if (k in idx) months[idx[k]].total += p.amount;
+  }
+  $('trendSub').textContent = `Last ${nMonths} months`;
+  const W = 480, H = 210, padL = 52, padB = 24, padT = 14;
+  const max = Math.max(...months.map(m => m.total), 1);
+  const pow = 10 ** Math.floor(Math.log10(max / 3));
+  const tickStep = [1, 2, 2.5, 5, 10].map(m => m * pow).find(s => s * 3 >= max);
+  const niceMax = tickStep * 3;
+  const plotW = W - padL - 10, plotH = H - padT - padB;
+  const step = plotW / months.length;
+  const bw = Math.min(24, step * 0.55);
+  let bars = '', labels = '', grid = '';
+  for (let t = 1; t <= 3; t++) {
+    const y = padT + plotH - plotH * t / 3;
+    grid += `<line x1="${padL}" y1="${y}" x2="${W - 10}" y2="${y}" stroke="var(--grid)" stroke-width="1"/>
+             <text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="10.5" fill="var(--muted)">$${(tickStep * t).toLocaleString()}</text>`;
+  }
+  const maxI = months.reduce((mi, m, i) => m.total > months[mi].total ? i : mi, 0);
+  months.forEach((m, i) => {
+    const h = Math.max(m.total / niceMax * plotH, m.total > 0 ? 3 : 0);
+    const x = padL + i * step + (step - bw) / 2;
+    const y = padT + plotH - h;
+    const r = Math.min(4, h);
+    bars += `<path d="M${x},${padT + plotH} L${x},${y + r} Q${x},${y} ${x + r},${y} L${x + bw - r},${y} Q${x + bw},${y} ${x + bw},${y + r} L${x + bw},${padT + plotH} Z" fill="var(--s1)"/>
+             <rect x="${padL + i * step}" y="${padT}" width="${step}" height="${plotH}" fill="transparent" class="hit" data-i="${i}"/>`;
+    labels += `<text x="${x + bw / 2}" y="${H - 7}" text-anchor="middle" font-size="10.5" fill="var(--muted)">${m.label}</text>`;
+    if (i === maxI && m.total > 0)
+      labels += `<text x="${x + bw / 2}" y="${y - 6}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--text-secondary)">${fmt$(m.total)}</text>`;
+  });
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img" aria-label="Monthly spending column chart">
+    ${grid}<line x1="${padL}" y1="${padT + plotH}" x2="${W - 10}" y2="${padT + plotH}" stroke="var(--baseline)" stroke-width="1"/>${bars}${labels}</svg>`;
+  el.querySelectorAll('.hit').forEach(r => {
+    r.addEventListener('mousemove', e => {
+      const m = months[Number(r.dataset.i)];
+      showTip(`<div class="t-title">${m.label}</div><div class="t-sub">${fmt$(m.total)} spent</div>`, e.clientX, e.clientY);
+    });
+    r.addEventListener('mouseleave', hideTip);
+  });
+}
+
+function renderCats(list) {
+  const el = $('catChart');
+  const byCat = new Map();
+  for (const p of list) {
+    const c = effCat(p);
+    if (!byCat.has(c)) byCat.set(c, { total: 0, n: 0 });
+    const e = byCat.get(c); e.total += p.amount; e.n++;
+  }
+  const rows = [...byCat.entries()].sort((a, b) => b[1].total - a[1].total);
+  const grand = rows.reduce((s, r) => s + r[1].total, 0);
+  $('catSub').textContent = rows.length ? `${rows.length} categories` : '';
+  if (!rows.length) { el.innerHTML = '<div class="empty">No purchases in this period</div>'; return; }
+  const max = rows[0][1].total;
+  el.innerHTML = rows.map(([name, e]) => `
+    <div class="cat-row" data-cat="${esc(name)}">
+      <div class="name">${esc(name)}</div>
+      <div class="track"><div class="bar" style="width:${Math.max(e.total / max * 100, 1)}%;background:${catColor(name)}"></div></div>
+      <div class="val">${fmt$(e.total)}</div>
+    </div>`).join('');
+  el.querySelectorAll('.cat-row').forEach(row => {
+    row.addEventListener('mousemove', e => {
+      const d = byCat.get(row.dataset.cat);
+      showTip(`<div class="t-title">${esc(row.dataset.cat)}</div><div class="t-sub">${fmt$(d.total)} · ${d.n} purchase${d.n > 1 ? 's' : ''} · ${Math.round(d.total / grand * 100)}% of spend</div>`, e.clientX, e.clientY);
+    });
+    row.addEventListener('mouseleave', hideTip);
+  });
+}
+
+function renderPurchases(list) {
+  const el = $('purchaseTable');
+  if (!list.length) {
+    el.innerHTML = `<div class="empty"><div class="big">🧾</div>No purchases yet.<br>Sync Gmail or load sample data from Settings.</div>`;
+    return;
+  }
+  const opts = c => CATS.map(k => `<option ${k.name === c ? 'selected' : ''}>${k.name}</option>`).join('');
+  el.innerHTML = `<table><thead><tr><th>Date</th><th>Merchant</th><th>Item</th><th>Category</th><th class="num">Amount</th></tr></thead><tbody>` +
+    list.map(p => `<tr>
+      <td style="white-space:nowrap">${fmtDate(p.date)}</td>
+      <td class="merchant">${esc(p.merchant)}</td>
+      <td class="desc" title="${esc(p.subject)}">${esc(p.subject)}</td>
+      <td><span class="dot" style="background:${catColor(effCat(p))}"></span><select class="cat-sel" data-id="${esc(p.id)}">${opts(effCat(p))}</select></td>
+      <td class="num">${fmt$(p.amount)}</td></tr>`).join('') + '</tbody></table>';
+  el.querySelectorAll('.cat-sel').forEach(s => s.addEventListener('change', () => {
+    state.catOv[s.dataset.id] = s.value;
+    save(LS.catOv, state.catOv);
+    renderAll();
+  }));
+}
+
+function renderReturns() {
+  const items = returnItems().filter(r => !r.returnedFlag);
+  const el = $('returnsTable');
+  if (!items.length) {
+    el.innerHTML = `<div class="empty"><div class="big">📦</div>No returnable purchases tracked right now.</div>`;
+  } else {
+    el.innerHTML = `<table><thead><tr><th>Item</th><th>Store</th><th>Bought</th><th>Window</th><th>Return by</th><th>Status</th><th></th></tr></thead><tbody>` +
+      items.map(r => {
+        let chip;
+        if (r.left <= 0) chip = `<span class="chip closed">✕ Closed</span>`;
+        else if (r.left <= 5) chip = `<span class="chip soon">⏰ ${r.left} day${r.left > 1 ? 's' : ''} left</span>`;
+        else chip = `<span class="chip open">✓ ${r.left} days left</span>`;
+        return `<tr>
+          <td class="desc" title="${esc(r.subject)}">${esc(r.subject)}</td>
+          <td class="merchant">${esc(r.merchant)}</td>
+          <td style="white-space:nowrap">${fmtDate(r.date)}</td>
+          <td>${r.days}d</td>
+          <td style="white-space:nowrap">${fmtDate(r.deadline)}</td>
+          <td>${chip}</td>
+          <td style="white-space:nowrap">
+            <button class="btn small" data-act="returned" data-id="${esc(r.id)}">Returned</button>
+            <button class="btn small" data-act="dismiss" data-id="${esc(r.id)}">Hide</button>
+          </td></tr>`;
+      }).join('') + '</tbody></table>';
+    el.querySelectorAll('button[data-act]').forEach(b => b.addEventListener('click', () => {
+      if (b.dataset.act === 'returned') { state.returned[b.dataset.id] = true; save(LS.returned, state.returned); }
+      else { state.dismissed[b.dataset.id] = true; save(LS.dismissed, state.dismissed); }
+      renderAll();
+    }));
+  }
+  // policy editor
+  const merchants = [...new Map(state.purchases.filter(p => isReturnable(effCat(p)) && !p.isSub).map(p => [p.merchantKey, p.merchant])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  $('policyGrid').innerHTML = merchants.map(([key, name]) => `
+    <div class="policy-row"><span class="pname" title="${esc(name)}">${esc(name)}</span>
+      <input type="number" min="0" max="999" value="${policyDays(key)}" data-key="${esc(key)}"> <span style="color:var(--muted);font-size:12px">days</span></div>`).join('')
+    || '<div class="empty">Stores will appear here after a sync.</div>';
+  $('policyGrid').querySelectorAll('input').forEach(i => i.addEventListener('change', () => {
+    state.policies[i.dataset.key] = Math.max(0, Number(i.value) || 0);
+    save(LS.policies, state.policies);
+    renderAll();
+  }));
+}
+
+function renderSubs() {
+  const groups = subGroups();
+  const active = groups.filter(g => g.active);
+  const monthly = active.reduce((s, g) => s + g.monthly, 0);
+  $('subsTotal').innerHTML = groups.length
+    ? `Estimated <b>${fmt$(monthly)}/month</b> (${fmt$(monthly * 12)}/year) across ${active.length} active subscription${active.length !== 1 ? 's' : ''}`
+    : '';
+  const el = $('subsTable');
+  if (!groups.length) {
+    el.innerHTML = `<div class="empty"><div class="big">🔁</div>No recurring charges detected yet.</div>`;
+    return;
+  }
+  el.innerHTML = `<table><thead><tr><th>Service</th><th>Cadence</th><th class="num">Charge</th><th class="num">≈ Monthly</th><th>Last charged</th><th>Charges seen</th><th>Status</th></tr></thead><tbody>` +
+    groups.map(g => `<tr>
+      <td class="merchant">${esc(g.merchant)}</td><td>${esc(g.cadence)}</td>
+      <td class="num">${fmt$(g.amount)}</td><td class="num">${fmt$(g.monthly)}</td>
+      <td style="white-space:nowrap">${fmtDate(g.last)}</td><td>${g.count}</td>
+      <td>${g.active ? '<span class="chip open">✓ Active</span>' : '<span class="chip closed">Lapsed</span>'}</td></tr>`).join('') + '</tbody></table>';
+}
+
+function renderSettings() {
+  $('clientId').value = load(LS.clientId, '');
+  $('syncMonths').value = String(load(LS.months, 12));
+  $('originCode').textContent = location.origin;
+  const accounts = Object.entries(load(LS.accounts, {}));
+  if (!accounts.length) { $('acctInfo').innerHTML = 'No accounts connected yet.'; return; }
+  $('acctInfo').innerHTML =
+    accounts.map(([email, a]) => `
+      <div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--grid)">
+        <span style="flex:1"><b style="color:var(--text-primary)">${esc(email)}</b> · ${a.count} purchases · synced ${new Date(a.lastSync).toLocaleDateString()}</span>
+        <button class="btn small" data-remove="${esc(email)}">Remove</button>
+      </div>`).join('') +
+    `<div style="padding-top:8px">To add another address, click <b>Sync Gmail</b> and pick it in Google's account chooser. Each address must be listed as a test user in your Google Cloud project.</div>`;
+  $('acctInfo').querySelectorAll('button[data-remove]').forEach(b => b.addEventListener('click', () => {
+    const email = b.dataset.remove;
+    if (!confirm(`Remove ${email} and its ${state.purchases.filter(p => p.account === email).length} purchases from the dashboard?`)) return;
+    state.purchases = state.purchases.filter(p => p.account !== email);
+    save(LS.purchases, state.purchases);
+    const accts = load(LS.accounts, {}); delete accts[email]; save(LS.accounts, accts);
+    if (state.acctFilter === email) state.acctFilter = 'all';
+    renderAll();
+  }));
+}
+
+function renderAll() {
+  const list = activePurchases();
+  const isDemo = state.purchases.length && state.purchases.every(p => p.source === 'demo');
+  $('demoChip').style.display = isDemo ? '' : 'none';
+  // account filter (only shown once 2+ accounts are connected)
+  const emails = [...new Set(state.purchases.map(p => p.account).filter(Boolean))].sort();
+  const af = $('acctFilter');
+  af.style.display = emails.length > 1 ? '' : 'none';
+  if (emails.length > 1) {
+    af.innerHTML = `<option value="all">All accounts</option>` +
+      emails.map(e => `<option value="${esc(e)}" ${state.acctFilter === e ? 'selected' : ''}>${esc(e)}</option>`).join('');
+  } else if (state.acctFilter !== 'all') { state.acctFilter = 'all'; }
+  renderTiles(state.purchases.filter(inRange));
+  renderTrend(list);
+  renderCats(state.purchases.filter(inRange));
+  renderPurchases(list);
+  renderReturns();
+  renderSubs();
+  renderSettings();
+}
+
+/* ============================== wiring ============================== */
+function switchTab(name) {
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  document.querySelectorAll('section.tab').forEach(s => s.classList.toggle('active', s.id === 'tab-' + name));
+  $('rangeRow').style.display = (name === 'overview' || name === 'purchases') ? '' : 'none';
+}
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) switchTab(b.dataset.tab); });
+$('rangeSeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  state.range = b.dataset.r;
+  document.querySelectorAll('#rangeSeg button').forEach(x => x.classList.toggle('active', x === b));
+  renderAll();
+});
+$('searchBox').addEventListener('input', e => { state.search = e.target.value; renderPurchases(activePurchases()); });
+$('acctFilter').addEventListener('change', e => { state.acctFilter = e.target.value; renderPurchases(activePurchases()); });
+$('syncBtn').addEventListener('click', startSync);
+$('connectBtn').addEventListener('click', () => {
+  const cid = $('clientId').value.trim();
+  save(LS.clientId, cid);
+  save(LS.months, Number($('syncMonths').value));
+  tokenClient = null; state.accessToken = null;
+  if (cid) startSync(); else alert('Paste your Google OAuth Client ID first (see setup steps above).');
+});
+$('demoBtn').addEventListener('click', () => {
+  state.purchases = demoData();
+  save(LS.purchases, state.purchases);
+  renderAll(); switchTab('overview');
+});
+$('clearBtn').addEventListener('click', () => {
+  if (!confirm('Clear all synced purchases and settings overrides?')) return;
+  Object.values(LS).forEach(k => localStorage.removeItem(k));
+  state.purchases = []; state.catOv = {}; state.policies = {}; state.dismissed = {}; state.returned = {};
+  renderAll();
+});
+$('csvBtn').addEventListener('click', () => {
+  const rows = [['date', 'merchant', 'item', 'category', 'amount']]
+    .concat(activePurchases().map(p => [p.date.slice(0, 10), p.merchant, p.subject.replace(/"/g, "'"), effCat(p), p.amount.toFixed(2)]));
+  const csv = rows.map(r => r.map(c => `"${c}"`).join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  a.download = 'spendscope-purchases.csv';
+  a.click();
+});
+
+renderAll();
+</script>
+</body>
+</html>
